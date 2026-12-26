@@ -1,9 +1,9 @@
 {
-	"name": "github-auto-open-repo-search",
-	"version": "1.0.0",
+	"name": "github-focus-top-repositories-search",
+	"version": "1.1.0",
 	"private": true,
 	"license": "MIT",
-	"description": "Userscript that opens the repository search on the GitHub dashboard automatically",
+	"description": "Userscript that opens and focuses the Top repositories search on the GitHub dashboard automatically",
 	"scripts": {
 		"test": "vitest run",
 		"lint": "biome check ."

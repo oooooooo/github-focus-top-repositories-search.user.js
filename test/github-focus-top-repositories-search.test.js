@@ -7,7 +7,7 @@ const {
 	findSearchButton,
 	isDashboard,
 	createAutoClicker,
-} = require("../github-auto-open-repo-search.user.js");
+} = require("../github-focus-top-repositories-search.user.js");
 
 const sidebar = (button) => `
   <div class="layout">
@@ -145,5 +145,54 @@ describe("createAutoClicker", () => {
 		const onClick = renderButton();
 		clicker.check();
 		expect(onClick).toHaveBeenCalledTimes(1);
+	});
+
+	// Mirrors GitHub: the field is rendered some time after the click.
+	const renderSearchField = () => {
+		document.body.innerHTML = sidebar(`
+      <button aria-label="Close search"></button>
+      <input aria-label="Search for repositories">
+      <textarea aria-label="Ask Copilot"></textarea>
+    `);
+		return document.querySelector("input");
+	};
+
+	it("focuses the search field once it is rendered after the click", () => {
+		const { clicker } = setup();
+		renderButton();
+		clicker.check();
+		const field = renderSearchField();
+		clicker.check();
+		expect(document.activeElement).toBe(field);
+	});
+
+	it("focuses only once per visit so the user can move to another field", () => {
+		const { clicker } = setup();
+		renderButton();
+		clicker.check();
+		renderSearchField();
+		clicker.check();
+
+		const other = document.querySelector("textarea");
+		other.focus();
+		clicker.check();
+		expect(document.activeElement).toBe(other);
+	});
+
+	it("focuses the search field again after navigating away and back", () => {
+		const { location, clicker } = setup();
+		renderButton();
+		clicker.check();
+		renderSearchField();
+		clicker.check();
+
+		location.pathname = "/octocat/hello";
+		clicker.check();
+		location.pathname = "/";
+		renderButton();
+		clicker.check();
+		const field = renderSearchField();
+		clicker.check();
+		expect(document.activeElement).toBe(field);
 	});
 });

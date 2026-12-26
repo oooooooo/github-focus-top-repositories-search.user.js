@@ -1,20 +1,21 @@
 // ==UserScript==
-// @name         GitHub Auto Open Repo Search
-// @namespace    https://github.com/oooooooo/github-auto-open-repo-search.user.js
-// @version      1.0.0
-// @description  Opens the "Top repositories" search on the GitHub dashboard automatically
+// @name         GitHub Focus Top Repositories Search
+// @namespace    https://github.com/oooooooo/github-focus-top-repositories-search.user.js
+// @version      1.1.0
+// @description  Opens and focuses the "Top repositories" search on the GitHub dashboard automatically
 // @author       oooooooo
 // @license      MIT
 // @match        https://github.com/
 // @grant        none
 // @run-at       document-idle
-// @downloadURL  https://raw.githubusercontent.com/oooooooo/github-auto-open-repo-search.user.js/main/github-auto-open-repo-search.user.js
-// @updateURL    https://raw.githubusercontent.com/oooooooo/github-auto-open-repo-search.user.js/main/github-auto-open-repo-search.user.js
+// @downloadURL  https://raw.githubusercontent.com/oooooooo/github-focus-top-repositories-search.user.js/main/github-focus-top-repositories-search.user.js
+// @updateURL    https://raw.githubusercontent.com/oooooooo/github-focus-top-repositories-search.user.js/main/github-focus-top-repositories-search.user.js
 // ==/UserScript==
 
 (() => {
 	const SECTION_TITLE = "Top repositories";
 	const SEARCH_LABEL = /search|find/i;
+	const SEARCH_FIELD = 'input[aria-label="Search for repositories"]';
 	// The header row is a few levels above the title at most. The limit keeps a
 	// section without the button from matching buttons elsewhere on the page.
 	const MAX_ANCESTOR_DEPTH = 5;
@@ -65,13 +66,28 @@
 	// Clicking once per visit lets the user close the search without it reopening.
 	const createAutoClicker = (doc, location) => {
 		let clickedPath = null;
+		let focused = false;
+
+		// Focusing once per visit lets the user move on to another field.
+		const focusSearchField = () => {
+			const field = focused ? null : doc.querySelector(SEARCH_FIELD);
+			if (field) {
+				field.focus();
+				focused = true;
+			}
+		};
 
 		const check = () => {
 			const { pathname } = location;
 			if (clickedPath !== null && clickedPath !== pathname) {
 				clickedPath = null;
+				focused = false;
 			}
-			if (clickedPath !== null || !isDashboard(pathname)) {
+			if (clickedPath !== null) {
+				focusSearchField();
+				return;
+			}
+			if (!isDashboard(pathname)) {
 				return;
 			}
 			const button = findSearchButton(doc);
