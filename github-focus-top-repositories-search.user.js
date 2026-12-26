@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub Focus Top Repositories Search
 // @namespace    https://github.com/oooooooo/github-focus-top-repositories-search.user.js
-// @version      1.1.0
+// @version      1.1.1
 // @description  Opens and focuses the "Top repositories" search on the GitHub dashboard automatically
 // @author       oooooooo
 // @license      MIT
@@ -62,17 +62,45 @@
 		return null;
 	};
 
+	// The Copilot field focuses itself when it gets rendered, which can be long
+	// after the search opened. A fixed delay would miss a slow render.
+	const keepFocus = (doc, field) => {
+		const listening = new AbortController();
+		const options = { capture: true, signal: listening.signal };
+
+		const takeBack = (event) => {
+			if (event.target !== field) {
+				// Not synchronous: a field that insists on the focus would recurse.
+				setTimeout(() => {
+					if (!listening.signal.aborted) {
+						field.focus();
+					}
+				});
+			}
+		};
+		const stopIfUserLeaves = (event) => {
+			const isShortcut = event.ctrlKey || event.metaKey || event.altKey;
+			if (event.target !== field || event.key === "Tab" || isShortcut) {
+				listening.abort();
+			}
+		};
+
+		doc.addEventListener("focusin", takeBack, options);
+		doc.addEventListener("pointerdown", stopIfUserLeaves, options);
+		doc.addEventListener("keydown", stopIfUserLeaves, options);
+	};
+
 	// GitHub navigates without reloading, so remember the visit by its path.
 	// Clicking once per visit lets the user close the search without it reopening.
 	const createAutoClicker = (doc, location) => {
 		let clickedPath = null;
 		let focused = false;
 
-		// Focusing once per visit lets the user move on to another field.
 		const focusSearchField = () => {
 			const field = focused ? null : doc.querySelector(SEARCH_FIELD);
 			if (field) {
 				field.focus();
+				keepFocus(doc, field);
 				focused = true;
 			}
 		};

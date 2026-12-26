@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
 const {
@@ -166,17 +166,84 @@ describe("createAutoClicker", () => {
 		expect(document.activeElement).toBe(field);
 	});
 
-	it("focuses only once per visit so the user can move to another field", () => {
-		const { clicker } = setup();
-		renderButton();
-		clicker.check();
-		renderSearchField();
-		clicker.check();
+	describe("when another field takes the focus", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
 
-		const other = document.querySelector("textarea");
-		other.focus();
-		clicker.check();
-		expect(document.activeElement).toBe(other);
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const focusSearch = () => {
+			const { location, clicker } = setup();
+			renderButton();
+			clicker.check();
+			const field = renderSearchField();
+			clicker.check();
+			const copilot = document.querySelector("textarea");
+			// GitHub's Copilot field focuses itself whenever it gets rendered.
+			const moveFocusToCopilotAndSettle = () => {
+				copilot.focus();
+				vi.runAllTimers();
+				clicker.check();
+			};
+			return { location, clicker, field, copilot, moveFocusToCopilotAndSettle };
+		};
+
+		it("takes the focus back when the page moved it", () => {
+			const { field, moveFocusToCopilotAndSettle } = focusSearch();
+			moveFocusToCopilotAndSettle();
+			expect(document.activeElement).toBe(field);
+		});
+
+		it("takes the focus back while the user types in the search field", () => {
+			const { field, moveFocusToCopilotAndSettle } = focusSearch();
+			field.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "c", bubbles: true }),
+			);
+			moveFocusToCopilotAndSettle();
+			expect(document.activeElement).toBe(field);
+		});
+
+		it("lets the user click another field", () => {
+			const { copilot, moveFocusToCopilotAndSettle } = focusSearch();
+			copilot.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+			moveFocusToCopilotAndSettle();
+			expect(document.activeElement).toBe(copilot);
+		});
+
+		it("leaves the focus alone when the user clicks before it is taken back", () => {
+			const { copilot } = focusSearch();
+			copilot.focus();
+			copilot.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+			vi.runAllTimers();
+			expect(document.activeElement).toBe(copilot);
+		});
+
+		it.each([
+			["Tab", { key: "Tab" }],
+			["a Ctrl shortcut", { key: "k", ctrlKey: true }],
+			["a Command shortcut", { key: "k", metaKey: true }],
+			["an Alt shortcut", { key: "k", altKey: true }],
+		])("lets the user leave the search field with %s", (_, init) => {
+			const { field, copilot, moveFocusToCopilotAndSettle } = focusSearch();
+			field.dispatchEvent(
+				new KeyboardEvent("keydown", { ...init, bubbles: true }),
+			);
+			moveFocusToCopilotAndSettle();
+			expect(document.activeElement).toBe(copilot);
+		});
+
+		it("lets a key pressed outside the search field move the focus", () => {
+			const { field, copilot, moveFocusToCopilotAndSettle } = focusSearch();
+			field.blur();
+			document.body.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "/", bubbles: true }),
+			);
+			moveFocusToCopilotAndSettle();
+			expect(document.activeElement).toBe(copilot);
+		});
 	});
 
 	it("focuses the search field again after navigating away and back", () => {

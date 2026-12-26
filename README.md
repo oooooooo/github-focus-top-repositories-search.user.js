@@ -18,6 +18,9 @@ version and install it again from the link above.
 On `https://github.com/`, the script finds
 the search button next to "Top repositories" and clicks it once per visit,
 then moves the keyboard focus to the "Search for repositories" field.
+If the page moves the focus elsewhere, as the Copilot field does when it
+loads, the script takes it back until you click elsewhere, press Tab or use
+a keyboard shortcut.
 If you close the search, it stays closed until you navigate back to the
 dashboard.
 
